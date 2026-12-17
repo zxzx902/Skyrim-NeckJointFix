@@ -1,0 +1,25 @@
+# Build directories & artifacts
+build/
+out/
+bin/
+dist/
+cmake-build-*/
+CMakeUserPresets.json
+
+# Visual Studio / MSVC intermediates
+.vs/
+*.vcxproj*
+*.sln
+*.suo
+*.user
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.obj
+*.ipdb
+*.iobj
+
+# Packaged archives
+*.zip
+*.7z

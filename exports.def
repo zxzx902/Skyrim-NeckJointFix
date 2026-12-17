@@ -1,0 +1,5 @@
+LIBRARY "NeckJointFix"
+EXPORTS
+    SKSEPlugin_Version DATA
+    SKSEPlugin_Query
+    SKSEPlugin_Load
