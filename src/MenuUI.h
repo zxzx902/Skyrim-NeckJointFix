@@ -5,6 +5,7 @@
 
 #include <Windows.h>
 #include <cstdio>
+#include <type_traits>
 
 namespace UI {
 
@@ -71,6 +72,10 @@ private:
         }
     }
 
+    // Thread-safety rule: Render() executes on the D3D11/ImGui render thread.
+    // It NEVER touches Actor* or NiAVObject* scene nodes directly; it only updates
+    // SettingsManager atomically and bumps NeckSolver::NotifySettingsChanged() so the
+    // Main Thread Post-Havok pass applies or restores poses safely (including while paused).
     void Render() {
         Config::SettingsData cfg = Config::SettingsManager::Get().Snapshot();
         const bool zh = (cfg.language == 0);
@@ -92,15 +97,15 @@ private:
         if (fnButton_(zh ? "从 INI 重新加载" : "Reload INI", ImVec2{ 0.0f, 0.0f })) {
             Config::SettingsManager::Get().Load();
             cfg = Config::SettingsManager::Get().Snapshot();
-            Solver::NeckSolver::Get().ReapplyPlayerLive();
+            Solver::NeckSolver::Get().NotifySettingsChanged();
             statusMsg_ = zh ? "已从 INI 重新加载配置" : "Reloaded from INI";
         }
         fnSameLine_(0.0f, 8.0f);
         if (fnButton_(zh ? "恢复推荐默认" : "Reset Defaults", ImVec2{ 0.0f, 0.0f })) {
             Config::SettingsManager::Get().ResetDefaults();
             cfg = Config::SettingsManager::Get().Snapshot();
-            Solver::NeckSolver::Get().ReapplyPlayerLive();
-            statusMsg_ = zh ? "已恢复 v1.3.0 三维球铰防歪+轴向缩短默认参数" : "Restored v1.3.0 3-axis defaults";
+            Solver::NeckSolver::Get().NotifySettingsChanged();
+            statusMsg_ = zh ? "已恢复 v1.4.0 三维球铰防歪+轴向缩短默认参数" : "Restored v1.4.0 3-axis defaults";
         }
 
         if (statusMsg_ && statusMsg_[0] != '\0') {
@@ -115,14 +120,14 @@ private:
                     tel.active ? "生效中 (Active)" : "未激活/待机", tel.headScale, tel.neckSwingDampedDeg);
             fnText_("三维总倾角: %.1f°  |  后仰分量: %.1f°  |  侧倾分量: %+5.1f°",
                     tel.totalTiltDeg, tel.backwardPitchDeg, tel.lateralTiltDeg);
-            fnText_("三维球铰补偿 (dX=左右防歪, dY=前后居中, dZ=沿颈缩短): dX=%+5.2f, dY=%+5.2f, dZ=%+5.2f",
+            fnText_("实际总位移 (dX=左右防歪, dY=前后居中, dZ=沿颈缩短): dX=%+5.2f, dY=%+5.2f, dZ=%+5.2f",
                     tel.deltaX, tel.deltaY, tel.deltaZ);
         } else {
             fnText_("Status: %s  |  Head Scale: %.2f  |  3D Neck Swing Damped: %.1f deg",
                     tel.active ? "Active" : "Standby", tel.headScale, tel.neckSwingDampedDeg);
             fnText_("Total 3D Tilt: %.1f deg  |  Backward: %.1f deg  |  Lateral: %+5.1f deg",
                     tel.totalTiltDeg, tel.backwardPitchDeg, tel.lateralTiltDeg);
-            fnText_("3D Compensation (dX=Anti-Crooked, dY=Sagittal, dZ=Axial): dX=%+5.2f, dY=%+5.2f, dZ=%+5.2f",
+            fnText_("Applied 3D Offset (dX=Anti-Crooked, dY=Sagittal, dZ=Axial): dX=%+5.2f, dY=%+5.2f, dZ=%+5.2f",
                     tel.deltaX, tel.deltaY, tel.deltaZ);
         }
 
@@ -132,7 +137,7 @@ private:
             changed = true;
         }
 
-        if (fnButton_(zh ? "预设: 三维防歪+短脖均衡 (v1.3 默认推荐)" : "Preset: 3D Anti-Crooked + Short (v1.3 Default)", ImVec2{ 0.0f, 0.0f })) {
+        if (fnButton_(zh ? "预设: 三维防歪+短脖均衡 (v1.4 默认推荐)" : "Preset: 3D Anti-Crooked + Short (v1.4 Default)", ImVec2{ 0.0f, 0.0f })) {
             cfg.strength = 1.00f; cfg.lateralRatio = 0.68f; cfg.dorsalRatio = 0.22f; cfg.c1PivotRatio = 0.72f;
             cfg.sCurveDamping = 0.55f; cfg.extensionCompress = 1.20f; cfg.clavicleDropComp = 0.28f;
             cfg.headScaleComp = 0.85f; cfg.downPitchWeight = 0.25f; cfg.spine2Coupling = 0.00f;
@@ -165,9 +170,9 @@ private:
                            &cfg.lateralRatio, 0.0f, 1.00f, "%.2f", 0)) {
             changed = true;
         }
-        Tooltip(zh ? "关键防歪脖参数！在前倾同时侧转头/歪头(如 TDM 头瞄追侧面镜头)时，0.68 完整抵消高颅心枢轴与 Neck 力臂的左右甩偏，\n"
-                     "把颅底死死钉在两肩正中央的脊柱中线上！"
-                   : "Full C1 ball-joint lateral centering (0.68 locks skull base C1 on the X=0 spinal midline under any Yaw+Pitch/Roll!).");
+        Tooltip(zh ? "关键防歪脖参数！在前倾同时侧转头/歪头(如 TDM 头瞄追侧面镜头)时，0.68 抵消高颅心枢轴与 Neck 力臂的左右甩偏，\n"
+                     "把颅底锁在两肩正中央的脊柱中线上。"
+                   : "Full C1 ball-joint lateral centering (0.68 locks skull base C1 on the X=0 spinal midline under any Yaw+Pitch/Roll).");
 
         if (fnSliderFloat_(zh ? "前后背侧柔和居中比 (Y Dorsal Ratio)" : "Front-Back Sagittal Ratio (Y)",
                            &cfg.dorsalRatio, 0.0f, 0.80f, "%.2f", 0)) {
@@ -190,8 +195,8 @@ private:
                            &cfg.sCurveDamping, 0.0f, 0.90f, "%.2f", 0)) {
             changed = true;
         }
-        Tooltip(zh ? "在 360° 全方向收敛 NPC Neck 的异常前探与侧撇，同时 100% 严格保持头部最终视线朝向不变。"
-                   : "Omnidirectionally aligns NPC Neck toward Head tilt while preserving 100% of world Head gaze orientation.");
+        Tooltip(zh ? "在 360° 全方向收敛 NPC Neck 的异常前探与侧撇，同时严格保持头部最终视线朝向不变。"
+                   : "Omnidirectionally aligns NPC Neck toward Head tilt while preserving world Head gaze orientation.");
 
         if (fnSliderFloat_(zh ? "锁骨下沉联动补偿 (Clavicle Drop Comp)" : "Clavicle Drop Compensation",
                            &cfg.clavicleDropComp, 0.0f, 0.80f, "%.2f", 0)) {
@@ -201,9 +206,30 @@ private:
                            &cfg.headScaleComp, 0.0f, 1.50f, "%.2f", 0)) {
             changed = true;
         }
-        if (fnSliderFloat_(zh ? "最大回缩安全上限 (Max Retraction)" : "Max Retraction Limit",
+        if (fnSliderFloat_(zh ? "低头俯视防穿模权重 (Down Pitch Weight)" : "Downward Pitch Anti-Clip Weight",
+                           &cfg.downPitchWeight, 0.0f, 1.00f, "%.2f", 0)) {
+            changed = true;
+        }
+        if (fnSliderFloat_(zh ? "最大总位移安全上限 (Max Retraction)" : "Max Total Displacement Cap",
                            &cfg.maxRetraction, 1.0f, 12.0f, "%.1f", 0)) {
             changed = true;
+        }
+
+        fnSpacing_();
+        fnSeparatorText_(zh ? "可选上胸椎联动 (Optional Thoracic Spine2 Coupling)" : "Optional Thoracic Spine2 Coupling");
+        if (fnSliderFloat_(zh ? "胸椎后仰分担比 (Spine2 Coupling)" : "Spine2 Coupling Ratio",
+                           &cfg.spine2Coupling, 0.0f, 0.60f, "%.2f", 0)) {
+            changed = true;
+        }
+        if (cfg.spine2Coupling > 1e-4f) {
+            if (fnSliderFloat_(zh ? "胸椎最大后仰角 (Spine2 Max Angle)" : "Spine2 Max Angle (deg)",
+                               &cfg.spine2MaxAngle, 0.0f, 30.0f, "%.1f", 0)) {
+                changed = true;
+            }
+            if (fnSliderFloat_(zh ? "双肩锁骨保持比 (Arm/Clavicle Preserve)" : "Arm / Clavicle Preserve",
+                               &cfg.armPreserve, 0.0f, 1.00f, "%.2f", 0)) {
+                changed = true;
+            }
         }
 
         fnSpacing_();
@@ -221,7 +247,7 @@ private:
 
         if (changed) {
             Config::SettingsManager::Get().Apply(cfg);
-            Solver::NeckSolver::Get().ReapplyPlayerLive();
+            Solver::NeckSolver::Get().NotifySettingsChanged();
         }
     }
 
