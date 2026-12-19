@@ -6,6 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Skyrim-1.5.97%20%7C%201.6.x%20%7C%201.7.99%2F104-success)](#3-单-dll-跨三代版本1597--16x--17x通用与工程可靠性架构)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus)](#5-源码编译与自动化回归测试-vs2022--vs2026)
+[![Changelog](https://img.shields.io/badge/Changelog-v1.4.0-informational.svg)](CHANGELOG.md)
 
 - **Single Universal `.dll`**: Natively supports **Skyrim SE `1.5.97`**, **Skyrim AE `1.6.x` (`1.6.317` ~ `1.6.1170` / GOG `1.6.1179`)**, and **Skyrim `1.7.x` (`1.7.99` / `1.7.104`)** in one zero-CRT-dependency binary (`/MT`).
 - **Zero Asset / Save Intrusion**: No `.esp` / `.esl`, no `.nif` / `.tri` / `.hkx` edits, no cosave data written. Works out of the box with all body replacers (CBBE 3BA, BHUNP, UBE, HIMBO), High Poly Head, Vanilla/EFM heads, and pre-generated NPC FaceGen meshes.
@@ -22,6 +23,7 @@
 4. [安装与游戏内实时调参说明](#4-安装与游戏内实时调参说明)
 5. [源码编译与自动化回归测试 (VS2022 / VS2026)](#5-源码编译与自动化回归测试-vs2022--vs2026)
 6. [English Technical Summary](#6-english-technical-summary)
+7. [更新日志（v1.4.0 变更明细）](CHANGELOG.md)
 
 ---
 
